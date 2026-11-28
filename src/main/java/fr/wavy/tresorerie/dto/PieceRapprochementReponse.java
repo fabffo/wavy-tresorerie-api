@@ -12,7 +12,8 @@ public record PieceRapprochementReponse(
         LocalDate date, String libelle, BigDecimal montant, String statut,
         Long operationBancaireId, String libelleRapprochement,
         Long societeInterneId, SensOperation sensBancaire, String motif,
-        boolean sansJustificatifOriginal, BigDecimal tvaDeductible
+        boolean sansJustificatifOriginal, BigDecimal tvaDeductible,
+        fr.wavy.tresorerie.modele.AffectationFinancierePiece affectationFinanciere
 ) {
     @JsonProperty
     public YearMonth periodeComptableEnvisagee() {

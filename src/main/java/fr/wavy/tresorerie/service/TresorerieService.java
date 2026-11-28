@@ -1926,8 +1926,24 @@ public class TresorerieService {
                     piece.getDatePiece(), piece.getLibelle(), piece.getMontantTtc(), piece.getStatut(),
                     piece.getOperationBancaireId(), piece.getLibelleRapprochement(), piece.getSocieteInterneId(),
                     trace == null ? null : trace.getOperationBancaire().getSens(), trace == null ? null : trace.getCommentaire(),
-                    sansJustificatif, sansJustificatif ? BigDecimal.ZERO : null);
+                    sansJustificatif, sansJustificatif ? BigDecimal.ZERO : null, piece.getAffectationFinanciere());
         }).toList();
+    }
+
+    public void affecterPieceFinanciere(ContexteRequete contexte, Long id,
+            fr.wavy.tresorerie.modele.AffectationFinancierePiece affectation) {
+        if (!contexte.aRole("ADMIN_TENANT") && !contexte.aRole("GESTIONNAIRE")) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN, "Affectation financière réservée à la gestion.");
+        }
+        var piece = pieceRapprochementRepository.findByIdAndTenantIdAndSocieteInterneId(
+                id, contexte.tenantId(), contexte.societeCouranteId()).orElseThrow(() ->
+                new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND));
+        if (!"VALIDEE".equals(piece.getStatut())) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT, "La pièce doit être validée.");
+        }
+        piece.setAffectationFinanciere(affectation);
     }
 
     public RapprochementBancaireReponse creerRapprochement(ContexteRequete contexte, RapprochementBancaireDemande demande) {

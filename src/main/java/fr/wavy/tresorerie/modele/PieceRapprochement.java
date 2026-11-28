@@ -26,6 +26,13 @@ public class PieceRapprochement {
     @Column(nullable=false, length=30) private String origine = "AUTOMATIQUE";
     @Column(name="libelle_rapprochement", nullable=false, length=180) private String libelleRapprochement;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "affectation_financiere", length = 24)
+    private AffectationFinancierePiece affectationFinanciere;
+
+    public AffectationFinancierePiece getAffectationFinanciere() { return affectationFinanciere; }
+    public void setAffectationFinanciere(AffectationFinancierePiece valeur) { affectationFinanciere = valeur; }
+
     public Long getId() { return id; }
     public Long getTenantId() { return tenantId; } public Long getSocieteInterneId() { return societeInterneId; }
     public Long getOperationBancaireId() { return operationBancaireId; } public Long getTiersId() { return tiersId; }
