@@ -72,8 +72,8 @@ public interface OperationBancaireRepository extends JpaRepository<OperationBanc
               and o.societeInterneId = :societeInterneId
               and o.actif = true
               and (:compteBancaireId is null or o.compteBancaire.id = :compteBancaireId)
-              and (:dateDebut is null or o.dateOperation >= :dateDebut)
-              and (:dateFin is null or o.dateOperation <= :dateFin)
+              and (cast(:dateDebut as LocalDate) is null or o.dateOperation >= :dateDebut)
+              and (cast(:dateFin as LocalDate) is null or o.dateOperation <= :dateFin)
               and (:libelle = '' or lower(o.libelle) like lower(concat('%', :libelle, '%')))
               and (:montantMin is null or o.montant >= :montantMin)
               and (:montantMax is null or o.montant <= :montantMax)

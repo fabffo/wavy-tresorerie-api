@@ -71,6 +71,23 @@ class ImportReleveBancaireIntegrationTest {
     List<OperationBancaire> lignes() {
         return operations.findByTenantIdAndSocieteInterneIdAndCompteBancaireId(7101L,7103L,compteId);
     }
+    @Test void consultationPostgreSqlAccepteLesBornesDeDatesFacultatives() {
+        service.importer(contexte, compteId, csv("dates.csv", entetes
+                + "31/12/2025;Hors janvier;10,00;\n01/01/2026;Début janvier;20,00;\n31/01/2026;Fin janvier;30,00;\n01/02/2026;Après janvier;40,00;\n"));
+        var debut = LocalDate.of(2026, 1, 1);
+        var fin = LocalDate.of(2026, 1, 31);
+        assertThat(pageDates(debut, fin).getTotalElements()).isEqualTo(2);
+        assertThat(pageDates(null, fin).getTotalElements()).isEqualTo(3);
+        assertThat(pageDates(debut, null).getTotalElements()).isEqualTo(3);
+        assertThat(pageDates(null, null).getTotalElements()).isEqualTo(4);
+    }
+
+    private org.springframework.data.domain.Page<fr.wavy.tresorerie.dto.OperationBancaireReponse> pageDates(
+            LocalDate debut, LocalDate fin) {
+        return tresorerie.listerOperations(contexte, null, debut, fin, null, null, null, null, null,
+                null, null, null, null, null, null, null, 0, 1, "id", "DESC", null);
+    }
+
     @Test void consultationFiltreLImportEtCompteLesSoldesSurToutesLesPages() {
         long ancien=service.importer(contexte,compteId,csv("ancien.csv",entetes+linkedin)).importId();
         long dernier=service.importer(contexte,compteId,csv("dernier.csv",entetes
