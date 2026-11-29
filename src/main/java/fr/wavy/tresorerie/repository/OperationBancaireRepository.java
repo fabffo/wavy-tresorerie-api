@@ -20,6 +20,20 @@ import fr.wavy.tresorerie.modele.TypeTiersReconnu;
 
 public interface OperationBancaireRepository extends JpaRepository<OperationBancaire, Long> {
     List<OperationBancaire> findByTenantIdAndSocieteInterneIdAndActifTrueOrderByDateOperationDescIdDesc(Long tenantId, Long societeInterneId);
+    interface SensPiece {
+        Long getId();
+        SensOperation getSens();
+        Long getFactureId();
+        Long getSalaireId();
+    }
+
+    @Query("""
+            select o.id as id, o.sens as sens, o.factureId as factureId, o.salaireId as salaireId
+            from OperationBancaire o
+            where o.tenantId = :tenantId and o.societeInterneId = :societeId and o.id in :ids
+            """)
+    List<SensPiece> sensPieces(Long tenantId, Long societeId, List<Long> ids);
+
     Optional<OperationBancaire> findByIdAndTenantIdAndSocieteInterneId(Long id, Long tenantId, Long societeInterneId);
     Optional<OperationBancaire> findByIdAndTenantIdAndSocieteInterneIdAndActifTrue(Long id, Long tenantId, Long societeInterneId);
     List<OperationBancaire> findByTenantIdAndSocieteInterneIdAndActifTrueAndStatutRapprochementOrderByDateOperationDescIdDesc(Long tenantId, Long societeInterneId, StatutOperationBancaire statut);

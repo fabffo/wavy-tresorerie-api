@@ -71,6 +71,44 @@ class ImportReleveBancaireIntegrationTest {
     List<OperationBancaire> lignes() {
         return operations.findByTenantIdAndSocieteInterneIdAndCompteBancaireId(7101L,7103L,compteId);
     }
+    @Test void datePieceRapprocheeEstModifiableEtAuditeeSousPostgreSql() {
+        service.importer(contexte, compteId, csv("piece-date.csv", entetes + "26/01/2026;Cotisation;50,00;\n"));
+        var operation = lignes().get(0);
+        Long id = jdbc.queryForObject("""
+                insert into piece_rapprochement (tenant_id, societe_interne_id, operation_bancaire_id,
+                    tiers_id, type_piece, numero_piece, date_piece, libelle, montant_ttc, statut, origine, libelle_rapprochement)
+                values (?, ?, ?, 75, 'PIECE_TRESORERIE', 'PR-DATE-TEST', ?, 'Cotisation', 50, 'VALIDEE', 'AUTOMATIQUE', 'RAP-DATE-TEST')
+                returning id
+                """, Long.class, contexte.tenantId(), contexte.societeCouranteId(), operation.getId(), operation.getDateOperation());
+        try {
+            jdbc.update("update operation_bancaire set piece_rapprochement_id=? where id=?", id, operation.getId());
+            var date = LocalDate.of(2026, 2, 1);
+            tresorerie.modifierDatePiece(contexte, id, date);
+            tresorerie.modifierDatePiece(contexte, id, date);
+            assertThat(tresorerie.listerPiecesRapprochement(contexte)).singleElement().satisfies(p -> {
+                assertThat(p.date()).isEqualTo(date);
+                assertThat(p.sensBancaire()).isEqualTo(SensOperation.DEBIT);
+                assertThat(p.operationBancaireId()).isEqualTo(operation.getId());
+                assertThat(p.montant()).isEqualByComparingTo("50");
+            });
+            assertThat(lignes()).singleElement().satisfies(op -> {
+                assertThat(op.getDateOperation()).isEqualTo(operation.getDateOperation());
+                assertThat(op.getPieceRapprochementId()).isEqualTo(id);
+            });
+            assertThat(jdbc.queryForList("""
+                    select utilisateur_id, ancienne_date, nouvelle_date from audit_date_piece_rapprochement where piece_id=?
+                    """, id)).singleElement().satisfies(trace -> {
+                assertThat(trace.get("utilisateur_id")).isEqualTo(contexte.utilisateurId());
+                assertThat(trace.get("ancienne_date")).hasToString("2026-01-26");
+                assertThat(trace.get("nouvelle_date")).hasToString("2026-02-01");
+            });
+        } finally {
+            jdbc.update("delete from audit_date_piece_rapprochement where piece_id=?", id);
+            jdbc.update("update operation_bancaire set piece_rapprochement_id=null where id=?", operation.getId());
+            jdbc.update("delete from piece_rapprochement where id=?", id);
+        }
+    }
+
     @Test void consultationPostgreSqlAccepteLesBornesDeDatesFacultatives() {
         service.importer(contexte, compteId, csv("dates.csv", entetes
                 + "31/12/2025;Hors janvier;10,00;\n01/01/2026;Début janvier;20,00;\n31/01/2026;Fin janvier;30,00;\n01/02/2026;Après janvier;40,00;\n"));

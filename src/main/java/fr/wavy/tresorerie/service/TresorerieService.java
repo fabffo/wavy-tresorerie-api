@@ -1911,6 +1911,11 @@ public class TresorerieService {
                 .collect(Collectors.toMap(TiersTresorerieDto::id, TiersTresorerieDto::libelle, (a, b) -> a));
         var pieces = pieceRapprochementRepository.findByTenantIdAndSocieteInterneIdOrderByDatePieceDescIdDesc(
                 contexte.tenantId(), contexte.societeCouranteId());
+        var idsOperations = pieces.stream().map(PieceRapprochement::getOperationBancaireId).distinct().toList();
+        var operationsPieces = idsOperations.isEmpty() ? Map.<Long, OperationBancaireRepository.SensPiece>of()
+                : operationRepository.sensPieces(contexte.tenantId(), contexte.societeCouranteId(), idsOperations)
+                        .stream().collect(Collectors.toMap(OperationBancaireRepository.SensPiece::getId,
+                                java.util.function.Function.identity()));
         var idsSansJustificatif = pieces.stream().filter(p -> PIECE_SANS_JUSTIFICATIF.equals(p.getOrigine()))
                 .map(PieceRapprochement::getId).toList();
         Map<Long, RapprochementBancaire> traces = idsSansJustificatif.isEmpty() ? Map.of() :
@@ -1920,30 +1925,37 @@ public class TresorerieService {
                         .collect(Collectors.toMap(RapprochementBancaire::getPieceRapprochementId, r -> r, (premiere, autre) -> premiere));
         return pieces.stream().map(piece -> {
             var trace = traces.get(piece.getId());
+            var operation = operationsPieces.get(piece.getOperationBancaireId());
             boolean sansJustificatif = PIECE_SANS_JUSTIFICATIF.equals(piece.getOrigine());
             return new PieceRapprochementReponse(piece.getId(), piece.getNumeroPiece(), piece.getTypePiece(),
                     piece.getTiersId(), tiers.getOrDefault(piece.getTiersId(), "Tiers " + piece.getTiersId()),
                     piece.getDatePiece(), piece.getLibelle(), piece.getMontantTtc(), piece.getStatut(),
                     piece.getOperationBancaireId(), piece.getLibelleRapprochement(), piece.getSocieteInterneId(),
-                    trace == null ? null : trace.getOperationBancaire().getSens(), trace == null ? null : trace.getCommentaire(),
-                    sansJustificatif, sansJustificatif ? BigDecimal.ZERO : null, piece.getAffectationFinanciere());
+                    operation == null ? null : operation.getSens(), trace == null ? null : trace.getCommentaire(),
+                    sansJustificatif, sansJustificatif ? BigDecimal.ZERO : null, piece.getCategorieBudgetaire(),
+                    operation != null && (operation.getFactureId() != null || operation.getSalaireId() != null));
         }).toList();
     }
 
-    public void affecterPieceFinanciere(ContexteRequete contexte, Long id,
-            fr.wavy.tresorerie.modele.AffectationFinancierePiece affectation) {
+    public void modifierDatePiece(ContexteRequete contexte, Long id, LocalDate date) {
         if (!contexte.aRole("ADMIN_TENANT") && !contexte.aRole("GESTIONNAIRE")) {
             throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.FORBIDDEN, "Affectation financière réservée à la gestion.");
+                    org.springframework.http.HttpStatus.FORBIDDEN, "Modification de la date réservée à la gestion.");
         }
-        var piece = pieceRapprochementRepository.findByIdAndTenantIdAndSocieteInterneId(
+        var piece = pieceRapprochementRepository.verrouillerPourModifierDate(
                 id, contexte.tenantId(), contexte.societeCouranteId()).orElseThrow(() ->
                 new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND));
         if (!"VALIDEE".equals(piece.getStatut())) {
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.CONFLICT, "La pièce doit être validée.");
         }
-        piece.setAffectationFinanciere(affectation);
+        if (date.equals(piece.getDatePiece())) return;
+        jdbcTemplate.update("""
+                insert into audit_date_piece_rapprochement
+                    (piece_id, utilisateur_id, ancienne_date, nouvelle_date)
+                values (?, ?, ?, ?)
+                """, id, contexte.utilisateurId(), piece.getDatePiece(), date);
+        piece.setDatePiece(date);
     }
 
     public RapprochementBancaireReponse creerRapprochement(ContexteRequete contexte, RapprochementBancaireDemande demande) {

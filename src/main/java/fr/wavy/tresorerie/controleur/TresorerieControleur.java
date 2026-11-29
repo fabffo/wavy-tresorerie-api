@@ -337,14 +337,14 @@ public class TresorerieControleur {
         return tresorerieService.listerRapprochements(contexte(request));
     }
 
-    @PatchMapping("/pieces-rapprochement/{id}/affectation-financiere")
+    @PatchMapping("/pieces-rapprochement/{id}/date")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void affecterPieceFinanciere(HttpServletRequest request, @PathVariable Long id,
-            @RequestBody AffectationPieceDemande demande) {
-        tresorerieService.affecterPieceFinanciere(contexte(request), id, demande.affectation());
+    public void modifierDatePiece(HttpServletRequest request, @PathVariable Long id,
+            @Valid @RequestBody DatePieceDemande demande) {
+        tresorerieService.modifierDatePiece(contexte(request), id, demande.date());
     }
 
-    public record AffectationPieceDemande(fr.wavy.tresorerie.modele.AffectationFinancierePiece affectation) {}
+    public record DatePieceDemande(@jakarta.validation.constraints.NotNull LocalDate date) {}
 
     @GetMapping("/pieces-rapprochement")
     public List<PieceRapprochementReponse> listerPiecesRapprochement(HttpServletRequest request) {

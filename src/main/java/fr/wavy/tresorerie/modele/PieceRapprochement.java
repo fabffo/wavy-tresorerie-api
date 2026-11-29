@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import jakarta.persistence.*;
 
 @Entity
+@org.hibernate.annotations.DynamicUpdate
 @Table(name = "piece_rapprochement")
 public class PieceRapprochement {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
@@ -26,19 +27,13 @@ public class PieceRapprochement {
     @Column(nullable=false, length=30) private String origine = "AUTOMATIQUE";
     @Column(name="libelle_rapprochement", nullable=false, length=180) private String libelleRapprochement;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "affectation_financiere", length = 24)
-    private AffectationFinancierePiece affectationFinanciere;
-
-    public AffectationFinancierePiece getAffectationFinanciere() { return affectationFinanciere; }
-    public void setAffectationFinanciere(AffectationFinancierePiece valeur) { affectationFinanciere = valeur; }
-
     public Long getId() { return id; }
     public Long getTenantId() { return tenantId; } public Long getSocieteInterneId() { return societeInterneId; }
     public Long getOperationBancaireId() { return operationBancaireId; } public Long getTiersId() { return tiersId; }
     public TypePieceRapprochement getTypePiece() { return typePiece; } public String getNumeroPiece() { return numeroPiece; }
     public LocalDate getDatePiece() { return datePiece; } public String getLibelle() { return libelle; }
     public BigDecimal getMontantTtc() { return montantTtc; } public String getStatut() { return statut; }
+    public String getCategorieBudgetaire() { return categorieBudgetaire; }
     public String getOrigine() { return origine; }
     public void annuler() { statut = "ANNULEE"; }
     public void setOrigine(String origine) { this.origine = origine; }
